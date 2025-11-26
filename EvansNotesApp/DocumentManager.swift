@@ -19,11 +19,19 @@ class DocumentManager: ObservableObject {
         self.textView = textView
     }
     
+    private var downloadsDirectory: URL? {
+        FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+    }
+    
     func openFile() {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         panel.canChooseFiles = true
+        if let downloads = downloadsDirectory {
+            panel.directoryURL = downloads
+        }
+        UserDefaults.standard.set(true, forKey: "NSNavPanelExpandedStateForOpenMode")
         
         if panel.runModal() == .OK {
             guard let url = panel.url else { return }
@@ -80,6 +88,10 @@ class DocumentManager: ObservableObject {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.plainText]
         panel.canCreateDirectories = true
+        if let downloads = downloadsDirectory {
+            panel.directoryURL = downloads
+        }
+        UserDefaults.standard.set(true, forKey: "NSNavPanelExpandedStateForSaveMode")
         
         if panel.runModal() == .OK {
             guard let url = panel.url else { return }
@@ -143,106 +155,27 @@ class DocumentManager: ObservableObject {
     }
     
     func toggleBold() {
-        guard let textView = textView else { return }
-        let range = textView.selectedRange()
-        let baseSize = AppConstants.fontSize * currentZoom
-        
-        if range.length > 0 {
-            let attributedString = NSMutableAttributedString(attributedString: textView.textStorage!)
-            attributedString.enumerateAttribute(.font, in: range, options: []) { value, range, _ in
-                if let font = value as? NSFont {
-                    let traits = font.fontDescriptor.symbolicTraits
-                    let baseFont = NSFont(name: "Monaco", size: baseSize) ?? NSFont.monospacedSystemFont(ofSize: baseSize, weight: .regular)
-                    if traits.contains(.bold) {
-                        attributedString.addAttribute(.font, value: baseFont, range: range)
-                    } else {
-                        let boldFont = NSFontManager.shared.convert(baseFont, toHaveTrait: .boldFontMask)
-                        attributedString.addAttribute(.font, value: boldFont, range: range)
-                    }
-                } else {
-                    let baseFont = NSFont(name: "Monaco", size: baseSize) ?? NSFont.monospacedSystemFont(ofSize: baseSize, weight: .regular)
-                    let boldFont = NSFontManager.shared.convert(baseFont, toHaveTrait: .boldFontMask)
-                    attributedString.addAttribute(.font, value: boldFont, range: range)
-                }
-            }
-            textView.textStorage?.setAttributedString(attributedString)
-        } else {
-            let currentFont = textView.font ?? AppConstants.font
-            let traits = currentFont.fontDescriptor.symbolicTraits
-            if traits.contains(.bold) {
-                textView.font = NSFont(name: "Monaco", size: baseSize) ?? NSFont.monospacedSystemFont(ofSize: baseSize, weight: .regular)
-            } else {
-                let font = NSFont(name: "Monaco", size: baseSize) ?? NSFont.monospacedSystemFont(ofSize: baseSize, weight: .regular)
-                textView.font = NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask)
-            }
-        }
+        toggleFontTrait(.boldFontMask)
     }
     
     func toggleItalic() {
-        guard let textView = textView else { return }
-        let range = textView.selectedRange()
-        let baseSize = AppConstants.fontSize * currentZoom
-        
-        if range.length > 0 {
-            let attributedString = NSMutableAttributedString(attributedString: textView.textStorage!)
-            attributedString.enumerateAttribute(.font, in: range, options: []) { value, range, _ in
-                if let font = value as? NSFont {
-                    let traits = font.fontDescriptor.symbolicTraits
-                    let isBold = traits.contains(.bold)
-                    let weight: NSFont.Weight = isBold ? .bold : .regular
-                    
-                    if traits.contains(.italic) {
-                        let newFont = NSFont(name: "Monaco", size: baseSize) ?? NSFont.monospacedSystemFont(ofSize: baseSize, weight: weight)
-                        attributedString.addAttribute(.font, value: newFont, range: range)
-                        attributedString.removeAttribute(.obliqueness, range: range)
-                    } else {
-                        let newFont = NSFont(name: "Monaco", size: baseSize) ?? NSFont.monospacedSystemFont(ofSize: baseSize, weight: weight)
-                        attributedString.addAttribute(.font, value: newFont, range: range)
-                        attributedString.addAttribute(.obliqueness, value: 0.2, range: range)
-                    }
-                } else {
-                    let newFont = NSFont(name: "Monaco", size: baseSize) ?? NSFont.monospacedSystemFont(ofSize: baseSize, weight: .regular)
-                    attributedString.addAttribute(.font, value: newFont, range: range)
-                    attributedString.addAttribute(.obliqueness, value: 0.2, range: range)
-                }
-            }
-            textView.textStorage?.setAttributedString(attributedString)
-        } else {
-            let currentFont = textView.font ?? AppConstants.font
-            let traits = currentFont.fontDescriptor.symbolicTraits
-            let isBold = traits.contains(.bold)
-            let weight: NSFont.Weight = isBold ? .bold : .regular
-            
-            let font = NSFont(name: "Monaco", size: baseSize) ?? NSFont.monospacedSystemFont(ofSize: baseSize, weight: weight)
-            if isBold {
-                textView.font = NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask)
-            } else {
-                textView.font = font
-            }
-            
-            let typingAttributes = textView.typingAttributes
-            if let obliqueness = typingAttributes[.obliqueness] as? CGFloat, obliqueness > 0 {
-                textView.typingAttributes.removeValue(forKey: .obliqueness)
-            } else {
-                textView.typingAttributes[.obliqueness] = 0.2
-            }
-        }
+        toggleFontTrait(.italicFontMask)
     }
     
     func toggleUnderline() {
         guard let textView = textView else { return }
         let range = textView.selectedRange()
         
-        if range.length > 0 {
-            let attributedString = NSMutableAttributedString(attributedString: textView.textStorage!)
-            attributedString.enumerateAttribute(.underlineStyle, in: range, options: []) { value, range, _ in
+        if range.length > 0, let storage = textView.textStorage {
+            storage.beginEditing()
+            storage.enumerateAttribute(.underlineStyle, in: range, options: []) { value, subRange, _ in
                 if let underlineStyle = value as? Int, underlineStyle != 0 {
-                    attributedString.removeAttribute(.underlineStyle, range: range)
+                    storage.removeAttribute(.underlineStyle, range: subRange)
                 } else {
-                    attributedString.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: range)
+                    storage.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: subRange)
                 }
             }
-            textView.textStorage?.setAttributedString(attributedString)
+            storage.endEditing()
         } else {
             let currentStyle = textView.typingAttributes[.underlineStyle] as? Int ?? 0
             if currentStyle != 0 {
@@ -250,6 +183,43 @@ class DocumentManager: ObservableObject {
             } else {
                 textView.typingAttributes[.underlineStyle] = NSUnderlineStyle.single.rawValue
             }
+        }
+    }
+
+    private func toggleFontTrait(_ trait: NSFontTraitMask) {
+        guard let textView = textView else { return }
+        let fontManager = NSFontManager.shared
+        let range = textView.selectedRange()
+        let baseSize = AppConstants.fontSize * currentZoom
+        let defaultFont = NSFont(name: "Menlo", size: baseSize) ?? NSFont.monospacedSystemFont(ofSize: baseSize, weight: .regular)
+        
+        if range.length > 0, let storage = textView.textStorage {
+            storage.beginEditing()
+            storage.enumerateAttribute(.font, in: range, options: []) { value, subRange, _ in
+                let currentFont = (value as? NSFont) ?? defaultFont
+                let traits = fontManager.traits(of: currentFont)
+                let newFont: NSFont
+                if traits.contains(trait) {
+                    newFont = fontManager.convert(currentFont, toNotHaveTrait: trait)
+                } else {
+                    newFont = fontManager.convert(currentFont, toHaveTrait: trait)
+                }
+                storage.addAttribute(.font, value: newFont, range: subRange)
+            }
+            storage.endEditing()
+        } else {
+            var attributes = textView.typingAttributes
+            let currentFont = (attributes[.font] as? NSFont) ?? textView.font ?? defaultFont
+            let traits = fontManager.traits(of: currentFont)
+            let newFont: NSFont
+            if traits.contains(trait) {
+                newFont = fontManager.convert(currentFont, toNotHaveTrait: trait)
+            } else {
+                newFont = fontManager.convert(currentFont, toHaveTrait: trait)
+            }
+            attributes[.font] = newFont
+            textView.typingAttributes = attributes
+            textView.font = newFont
         }
     }
     
@@ -265,7 +235,7 @@ class DocumentManager: ObservableObject {
     
     private func applyZoom() {
         let newSize = AppConstants.fontSize * currentZoom
-        let font = NSFont(name: "Monaco", size: newSize) ?? NSFont.monospacedSystemFont(ofSize: newSize, weight: .regular)
+        let font = NSFont(name: "Menlo", size: newSize) ?? NSFont.monospacedSystemFont(ofSize: newSize, weight: .regular)
         textView?.font = font
     }
     

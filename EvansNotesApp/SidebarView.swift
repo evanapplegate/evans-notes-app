@@ -12,7 +12,7 @@ struct SidebarView: View {
             }) {
                 HStack {
                     Text("New Note")
-                        .font(.custom("Monaco", size: 13))
+                        .font(.custom("Menlo", size: 11))
                     Spacer()
                 }
                 .padding(.horizontal, 12)
@@ -60,12 +60,8 @@ struct FileRowView: View {
     
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "doc.text")
-                .font(.system(size: 14))
-                .foregroundColor(.secondary)
-            
             Text(url.lastPathComponent)
-                .font(.system(size: 13))
+                .font(.custom("Menlo", size: 11))
                 .fontWeight(isSelected ? .semibold : .regular)
                 .lineLimit(1)
                 .truncationMode(.middle)

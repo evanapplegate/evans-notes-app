@@ -28,14 +28,19 @@ struct EditorView: NSViewRepresentable {
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false
         textView.isAutomaticSpellingCorrectionEnabled = false
+        textView.smartInsertDeleteEnabled = false
         textView.allowsUndo = true
-        textView.isRichText = false
+        textView.isRichText = true
         textView.importsGraphics = false
         textView.isVerticallyResizable = true
         textView.isHorizontallyResizable = false
         textView.minSize = NSSize(width: 0, height: scrollView.contentSize.height)
         textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         textView.autoresizingMask = [.width]
+        textView.usesRuler = false
+        textView.usesInspectorBar = false
+        textView.usesFontPanel = false
+        textView.typingAttributes = [.font: AppConstants.font]
         
         // Configure text container
         textView.textContainer?.widthTracksTextView = true
@@ -61,6 +66,7 @@ struct EditorView: NSViewRepresentable {
         
         // Set initial content
         textView.string = documentManager.currentContent
+        textView.typingAttributes = [.font: AppConstants.font]
         
         context.coordinator.textView = textView
         
